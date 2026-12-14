@@ -208,13 +208,17 @@ export function PrioritizationPage() {
         title="Feature Prioritization Engine"
         subtitle="Transparent weighted scoring, configurable frequency normalization, sensitivity analysis, and audited human overrides."
         actions={
-          <button
-            onClick={() => setFeatOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Feature Opportunity ({features.length})
-          </button>
+          isPm ? (
+            <button
+              onClick={() => setFeatOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Feature Opportunity ({features.length})
+            </button>
+          ) : (
+            <Badge variant="warning">Analyst View (Exploratory Sensitivity & Read-Only Rankings)</Badge>
+          )
         }
       />
 

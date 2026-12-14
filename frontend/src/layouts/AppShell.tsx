@@ -22,15 +22,15 @@ import { api } from '../services/api';
 import { Badge, Modal, SyntheticBanner } from '../components/ui';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard },
-  { to: '/feedback', label: 'Feedback Intelligence', icon: MessageSquareText },
-  { to: '/analytics', label: 'Product Analytics', icon: BarChart3 },
-  { to: '/problems', label: 'Problem Discovery', icon: Lightbulb },
-  { to: '/prioritization', label: 'Feature Prioritization', icon: ListOrdered },
-  { to: '/decisions', label: 'Decision Log', icon: BookOpenCheck },
-  { to: '/experiments', label: 'Experiments', icon: FlaskConical },
-  { to: '/data-sources', label: 'Data Sources', icon: Database },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/', label: 'Overview', icon: LayoutDashboard, pmOnlyWrite: false },
+  { to: '/feedback', label: 'Feedback Intelligence', icon: MessageSquareText, pmOnlyWrite: false },
+  { to: '/analytics', label: 'Product Analytics', icon: BarChart3, pmOnlyWrite: false },
+  { to: '/problems', label: 'Problem Discovery', icon: Lightbulb, pmOnlyWrite: false },
+  { to: '/prioritization', label: 'Feature Prioritization', icon: ListOrdered, pmOnlyWrite: true },
+  { to: '/decisions', label: 'Decision Log', icon: BookOpenCheck, pmOnlyWrite: true },
+  { to: '/experiments', label: 'Experiments', icon: FlaskConical, pmOnlyWrite: true },
+  { to: '/data-sources', label: 'Data Sources', icon: Database, pmOnlyWrite: false },
+  { to: '/settings', label: 'Settings', icon: Settings, pmOnlyWrite: false },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -89,7 +89,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
+                <span className="flex-1">{item.label}</span>
+                {user?.role === 'ANALYST' && item.pmOnlyWrite && (
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                    View
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -175,6 +180,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <Badge variant={user?.role === 'PRODUCT_MANAGER' ? 'indigo' : 'warning'} className="hidden md:inline-flex">
+              {user?.role === 'PRODUCT_MANAGER' ? 'PM Decision Cockpit' : 'Analyst Signal & Data Lab'}
+            </Badge>
             <button
               onClick={() => setSearchOpen(true)}
               className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100"

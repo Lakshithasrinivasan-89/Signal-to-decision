@@ -40,7 +40,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', async (req, res, next) => {
+router.post('/', requireRole(['PRODUCT_MANAGER']), async (req, res, next) => {
   try {
     const data = createFeatureSchema.parse(req.body);
     await assertProductAccess(req.user!, data.productId);

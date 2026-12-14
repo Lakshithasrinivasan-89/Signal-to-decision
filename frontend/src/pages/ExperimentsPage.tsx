@@ -141,7 +141,9 @@ export function ExperimentsPage() {
               <Plus className="h-3.5 w-3.5" />
               New Experiment
             </button>
-          ) : null
+          ) : (
+            <Badge variant="neutral">Analyst View (Read-Only Outcome Evaluation)</Badge>
+          )
         }
       />
 

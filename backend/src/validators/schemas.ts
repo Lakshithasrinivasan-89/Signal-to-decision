@@ -143,7 +143,7 @@ export const createDecisionSchema = z.object({
   problemStatement: z.string().min(5).max(2000),
   rationale: z.string().min(5).max(2000),
   expectedOutcome: z.string().min(3).max(1000),
-  supportingEvidence: z.record(z.unknown()).default({}),
+  supportingEvidence: z.record(z.string(), z.unknown()).default({}),
   status: z.enum(['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'REJECTED']).default('DRAFT'),
   alternatives: z
     .array(

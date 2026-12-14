@@ -59,6 +59,7 @@ Errors return appropriate 4xx/5xx HTTP status codes without leaking stack traces
 - `GET /api/decisions` / `GET /api/decisions/:id` / `POST /api/decisions` (PM) / `PATCH /api/decisions/:id` (PM)
 - `GET /api/experiments` / `POST /api/experiments` (PM) / `POST /api/experiments/:id/evaluate` (PM)
 
-## Data Sources, Audit & Search (`/api/datasets`, `/api/audit`, `/api/search`)
-- `GET /api/datasets` / `POST /api/datasets/import` / `POST /api/datasets/:id/reprocess` / `DELETE /api/datasets/:id` (PM)
+## Data Sources, Audit & Search (`/api/datasets`, `/api/analytics/report`, `/api/audit`, `/api/search`)
+- `GET /api/datasets` / `GET /api/datasets/:id` / `POST /api/datasets/import` / `POST /api/datasets/:id/clean` / `POST /api/datasets/:id/reprocess` / `DELETE /api/datasets/:id` (PM)
+- `GET /api/analytics/report` — Generate structured analytical summary report (JSON + Markdown).
 - `GET /api/audit` / `GET /api/search`

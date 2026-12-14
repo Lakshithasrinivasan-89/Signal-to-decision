@@ -119,6 +119,20 @@ describe('End-to-End API, RBAC, Data Isolation & Acceptance Workflow', () => {
     expect(res.status).toBe(201);
     expect(res.body.data.insertedCount).toBe(1);
     expect(res.body.data.duplicateCount).toBe(1);
+
+    const dsId = res.body.data.dataset.id;
+    const cleanRes = await analystAgent.post(`/api/datasets/${dsId}/clean`);
+    expect(cleanRes.status).toBe(200);
+
+    const detailRes = await analystAgent.get(`/api/datasets/${dsId}`);
+    expect(detailRes.status).toBe(200);
+
+    const analystDelete = await analystAgent.delete(`/api/datasets/${dsId}`);
+    expect(analystDelete.status).toBe(403);
+
+    const reportRes = await analystAgent.get(`/api/analytics/report?productId=${flowDeskId}`);
+    expect(reportRes.status).toBe(200);
+    expect(reportRes.body.data.markdown).toContain('Analytical Intelligence Report');
   });
 
   it('6. Analyst creates a problem and submits for review; RBAC blocks Analyst from marking VALIDATED', async () => {
@@ -148,6 +162,20 @@ describe('End-to-End API, RBAC, Data Isolation & Acceptance Workflow', () => {
   });
 
   it('7-13. Creates feature, runs prioritization, changes weights, runs sensitivity, and records audited override', async () => {
+    const analystFeat = await analystAgent.post('/api/features').send({
+      productId: flowDeskId,
+      problemId: createdProblemId,
+      title: 'Unauthorized Analyst Feature',
+      description: 'Should be blocked by RBAC.',
+      targetUsers: 'All',
+      impactScore: 50,
+      effortScore: 50,
+      confidenceScore: 50,
+      frequencyRaw: 10,
+      evidenceSummary: 'Test',
+    });
+    expect(analystFeat.status).toBe(403);
+
     const featRes = await pmAgent.post('/api/features').send({
       productId: flowDeskId,
       problemId: createdProblemId,

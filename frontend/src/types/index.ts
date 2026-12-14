@@ -94,4 +94,31 @@ export interface DashboardData {
     supportingEvidence: Record<string, unknown>;
   }>;
   availableCategories: string[];
+  datasetHealth?: {
+    totalDatasets: number;
+    userUploadedCount: number;
+    syntheticCount: number;
+    totalValidRows: number;
+    totalDuplicates: number;
+    totalErrors: number;
+    datasets: Array<{
+      id: string;
+      name: string;
+      type: string;
+      status: string;
+      rowCount: number;
+      validCount: number;
+      duplicateCount: number;
+      errorCount: number;
+      isSynthetic: boolean;
+    }>;
+  };
+  pendingReviewProblems?: Array<{
+    id: string;
+    title: string;
+    productArea: string;
+    affectedUsersCount: number;
+    feedbackFrequency: number;
+    confidenceLevel: string;
+  }>;
 }

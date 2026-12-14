@@ -142,6 +142,7 @@ router.get('/:id/dashboard', async (req, res, next) => {
       recentDecisions,
       events,
       savedFunnel,
+      datasets,
     ] = await Promise.all([
       prisma.feedback.count({ where: feedbackWhere }),
       prisma.feedback.findMany({
@@ -195,6 +196,20 @@ router.get('/:id/dashboard', async (req, res, next) => {
       prisma.funnelDefinition.findFirst({
         where: { productId },
         orderBy: { createdAt: 'asc' },
+      }),
+      prisma.dataset.findMany({
+        where: { productId },
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          status: true,
+          rowCount: true,
+          validCount: true,
+          duplicateCount: true,
+          errorCount: true,
+          isSynthetic: true,
+        },
       }),
     ]);
 
@@ -285,6 +300,25 @@ router.get('/:id/dashboard', async (req, res, next) => {
         })),
         recentDecisions,
         availableCategories: Array.from(new Set(feedbackRows.map((r) => r.productArea))).sort(),
+        datasetHealth: {
+          totalDatasets: datasets.length,
+          userUploadedCount: datasets.filter((d) => !d.isSynthetic).length,
+          syntheticCount: datasets.filter((d) => d.isSynthetic).length,
+          totalValidRows: datasets.reduce((sum, d) => sum + d.validCount, 0),
+          totalDuplicates: datasets.reduce((sum, d) => sum + d.duplicateCount, 0),
+          totalErrors: datasets.reduce((sum, d) => sum + d.errorCount, 0),
+          datasets,
+        },
+        pendingReviewProblems: problems
+          .filter((p) => p.status === 'UNDER_REVIEW')
+          .map((p) => ({
+            id: p.id,
+            title: p.title,
+            productArea: p.productArea,
+            affectedUsersCount: p.affectedUsersCount,
+            feedbackFrequency: p.feedbackFrequency,
+            confidenceLevel: p.confidenceLevel,
+          })),
       },
     });
   } catch (err) {
