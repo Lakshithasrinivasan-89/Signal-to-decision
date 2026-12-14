@@ -14,6 +14,7 @@ import prioritizationRoutes from './routes/prioritization';
 import decisionRoutes from './routes/decisions';
 import experimentRoutes from './routes/experiments';
 import datasetRoutes from './routes/datasets';
+import recommendationRoutes from './routes/recommendations';
 
 export function createApp() {
   const app = express();
@@ -41,6 +42,7 @@ export function createApp() {
   app.use('/api/prioritization', prioritizationRoutes);
   app.use('/api/decisions', decisionRoutes);
   app.use('/api/experiments', experimentRoutes);
+  app.use('/api', recommendationRoutes); // /api/recommendations/*, /api/notifications/*
   app.use('/api', datasetRoutes); // /api/datasets/*, /api/audit, /api/search, /api/ai/insight
 
   app.use((_req, res) => {

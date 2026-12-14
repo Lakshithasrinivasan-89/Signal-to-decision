@@ -112,6 +112,35 @@ enum ExperimentStatus {
   INCONCLUSIVE
 }
 
+enum RecommendationStatus {
+  DRAFT
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+  IN_ROADMAP
+}
+
+enum BusinessImpact {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum UrgencyLevel {
+  IMMEDIATE
+  THIS_QUARTER
+  BACKLOG
+}
+
+enum OutcomeStatus {
+  PENDING
+  ON_TRACK
+  ACHIEVED
+  AT_RISK
+}
+
 model Organization {
   id        String     @id @default(uuid())
   name      String
@@ -119,9 +148,10 @@ model Organization {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
-  users     User[]
-  products  Product[]
-  auditLogs AuditLog[]
+  users         User[]
+  products      Product[]
+  auditLogs     AuditLog[]
+  notifications Notification[]
 }
 
 model User {
@@ -143,9 +173,12 @@ model User {
   features             FeatureOpportunity[]
   prioritizationRuns   PrioritizationRun[]
   overrides            PrioritizationOverride[]
-  decisions            ProductDecision[]
-  experiments          Experiment[]
-  auditLogs            AuditLog[]
+  decisions                ProductDecision[]
+  experiments              Experiment[]
+  auditLogs                AuditLog[]
+  submittedRecommendations AnalystRecommendation[] @relation("SubmittedRecommendations")
+  reviewedRecommendations  AnalystRecommendation[] @relation("ReviewedRecommendations")
+  notifications            Notification[]
 
   @@index([organizationId])
 }
@@ -173,6 +206,8 @@ model Product {
   decisions          ProductDecision[]
   experiments        Experiment[]
   auditLogs          AuditLog[]
+  recommendations    AnalystRecommendation[]
+  notifications      Notification[]
 
   @@unique([organizationId, slug])
   @@index([organizationId])
@@ -348,9 +383,10 @@ model ProductProblem {
 
   product   Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdBy User                 @relation(fields: [createdById], references: [id])
-  evidences ProblemEvidence[]
-  features  FeatureOpportunity[]
-  decisions ProductDecision[]
+  evidences       ProblemEvidence[]
+  features        FeatureOpportunity[]
+  decisions       ProductDecision[]
+  recommendations AnalystRecommendation[]
 
   @@index([productId, status])
   @@index([productId, productArea])
@@ -405,9 +441,10 @@ model FeatureOpportunity {
   product   Product                  @relation(fields: [productId], references: [id], onDelete: Cascade)
   problem   ProductProblem           @relation(fields: [problemId], references: [id], onDelete: Cascade)
   createdBy User                     @relation(fields: [createdById], references: [id])
-  scores    PrioritizationScore[]
-  overrides PrioritizationOverride[]
-  decisions ProductDecision[]
+  scores          PrioritizationScore[]
+  overrides       PrioritizationOverride[]
+  decisions       ProductDecision[]
+  recommendations AnalystRecommendation[]
 
   @@index([productId, status])
   @@index([problemId])
@@ -429,9 +466,9 @@ model PrioritizationRun {
 
   product   Product                  @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdBy User                     @relation(fields: [createdById], references: [id])
-  scores    PrioritizationScore[]
-  overrides PrioritizationOverride[]
-  decisions ProductDecision[]
+  scores          PrioritizationScore[]
+  overrides       PrioritizationOverride[]
+  decisions       ProductDecision[]
 
   @@index([productId, createdAt])
 }
@@ -601,4 +638,67 @@ model AuditLog {
 
   @@index([organizationId, createdAt])
   @@index([productId, createdAt])
+}
+
+model AnalystRecommendation {
+  id                      String               @id @default(uuid())
+  productId               String
+  problemId               String
+  featureId               String?
+  submittedById           String
+  reviewedById            String?
+  title                   String
+  summary                 String
+  recommendedAction       String
+  evidenceSummary         String
+  frequencyScore          Float
+  impactScore             Float
+  effortScore             Float
+  confidenceScore         Float
+  aiPriorityScore         Float
+  aiExplanation           String
+  businessImpact          BusinessImpact       @default(HIGH)
+  urgency                 UrgencyLevel         @default(THIS_QUARTER)
+  status                  RecommendationStatus @default(DRAFT)
+  managerPriorityOverride Int?
+  overrideJustification   String?
+  reviewNotes             String?
+  roadmapQuarter          String?
+  resourceAllocation      String?
+  outcomeStatus           OutcomeStatus        @default(PENDING)
+  isSynthetic             Boolean              @default(false)
+  submittedAt             DateTime?
+  reviewedAt              DateTime?
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+
+  product     Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  problem     ProductProblem      @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  feature     FeatureOpportunity? @relation(fields: [featureId], references: [id], onDelete: SetNull)
+  submittedBy User                @relation("SubmittedRecommendations", fields: [submittedById], references: [id])
+  reviewedBy  User?               @relation("ReviewedRecommendations", fields: [reviewedById], references: [id])
+
+  @@index([productId, status])
+  @@index([submittedById])
+}
+
+model Notification {
+  id              String    @id @default(uuid())
+  organizationId  String
+  productId       String?
+  recipientUserId String?
+  recipientRole   UserRole?
+  title           String
+  message         String
+  entityType      String
+  entityId        String
+  isRead          Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product       Product?     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  recipientUser User?        @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, recipientRole, isRead])
+  @@index([recipientUserId, isRead])
 }

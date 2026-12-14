@@ -297,4 +297,75 @@ describe('End-to-End API, RBAC, Data Isolation & Acceptance Workflow', () => {
     expect(evalRes.body.data.results[0].isStatisticallySignificant).toBe(true);
     expect(evalRes.body.data.results[0].pValue).toBeLessThan(0.001);
   });
+
+  it('17. Executes shared Analyst -> AI Score -> Submit -> Manager Review -> Roadmap & Notifications workflow', async () => {
+    // Analyst creates & AI-scores a draft recommendation
+    const recCreate = await analystAgent.post('/api/recommendations').send({
+      productId: flowDeskId,
+      problemId: createdProblemId,
+      title: 'Queued PDF Export with Progress Toast',
+      summary: '31 support tickets confirm users abandon when large exports hang.',
+      recommendedAction: 'Move PDF rendering to background worker and notify user on completion.',
+      impactScore: 82,
+      effortScore: 30,
+      confidenceScore: 78,
+      businessImpact: 'HIGH',
+      urgency: 'IMMEDIATE',
+      submitImmediately: false,
+    });
+    expect(recCreate.status).toBe(201);
+    expect(recCreate.body.data.status).toBe('DRAFT');
+    expect(recCreate.body.data.aiPriorityScore).toBeGreaterThan(50);
+    const recId = recCreate.body.data.id;
+
+    // Analyst submits recommendation
+    const submitRes = await analystAgent.post(`/api/recommendations/${recId}/submit`);
+    expect(submitRes.status).toBe(200);
+    expect(submitRes.body.data.status).toBe('SUBMITTED');
+
+    // Analyst MUST NOT be able to approve or reject their own recommendation
+    const analystSelfApprove = await analystAgent
+      .post(`/api/recommendations/${recId}/review`)
+      .send({ action: 'APPROVE' });
+    expect(analystSelfApprove.status).toBe(403);
+
+    // Manager receives notification
+    const pmNotifs = await pmAgent.get('/api/notifications');
+    expect(pmNotifs.status).toBe(200);
+    expect(pmNotifs.body.data.notifications.some((n: any) => n.entityId === recId)).toBe(true);
+
+    // Manager priority override without mandatory justification is rejected (400)
+    const missingJustification = await pmAgent.post(`/api/recommendations/${recId}/review`).send({
+      action: 'APPROVE',
+      managerPriorityOverride: 1,
+    });
+    expect(missingJustification.status).toBe(400);
+
+    // Manager approves with mandatory justification and roadmap allocation
+    const approveRes = await pmAgent.post(`/api/recommendations/${recId}/review`).send({
+      action: 'APPROVE',
+      reviewNotes: 'Approved for immediate sprint capacity.',
+      managerPriorityOverride: 1,
+      overrideJustification: 'Enterprise customer renewal depends on reliable large-board PDF exports.',
+      roadmapQuarter: 'Q1 2027',
+      resourceAllocation: 'Platform Squad (1 BE, 1 FE)',
+    });
+    expect(approveRes.status).toBe(200);
+    expect(approveRes.body.data.status).toBe('IN_ROADMAP');
+    expect(approveRes.body.data.managerPriorityOverride).toBe(1);
+
+    // Manager updates outcome status
+    const outcomeRes = await pmAgent.patch(`/api/recommendations/${recId}/roadmap`).send({
+      roadmapQuarter: 'Q1 2027',
+      resourceAllocation: 'Platform Squad (1 BE, 1 FE)',
+      outcomeStatus: 'ACHIEVED',
+    });
+    expect(outcomeRes.status).toBe(200);
+    expect(outcomeRes.body.data.outcomeStatus).toBe('ACHIEVED');
+
+    // Analyst receives approval notification
+    const analystNotifs = await analystAgent.get('/api/notifications');
+    expect(analystNotifs.status).toBe(200);
+    expect(analystNotifs.body.data.notifications.some((n: any) => n.entityId === recId)).toBe(true);
+  });
 });

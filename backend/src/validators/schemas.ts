@@ -190,3 +190,60 @@ export const evaluateExperimentSchema = z.object({
   conclusion: z.string().min(5).max(2000),
   limitations: z.string().max(1500).optional(),
 });
+
+export const createRecommendationSchema = z.object({
+  productId: z.string().uuid(),
+  problemId: z.string().uuid(),
+  title: z.string().min(3).max(160),
+  summary: z.string().min(5).max(2000),
+  recommendedAction: z.string().min(5).max(1500),
+  evidenceSummary: z.string().min(3).max(1500).optional(),
+  impactScore: z.number().min(0).max(100),
+  effortScore: z.number().min(0).max(100),
+  confidenceScore: z.number().min(0).max(100),
+  frequencyScore: z.number().min(0).max(100).optional(),
+  businessImpact: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']).default('HIGH'),
+  urgency: z.enum(['IMMEDIATE', 'THIS_QUARTER', 'BACKLOG']).default('THIS_QUARTER'),
+  submitImmediately: z.boolean().default(false),
+});
+
+export const updateRecommendationSchema = createRecommendationSchema
+  .partial()
+  .omit({ productId: true, problemId: true, submitImmediately: true });
+
+export const reviewRecommendationSchema = z
+  .object({
+    action: z.enum(['APPROVE', 'REJECT', 'REQUEST_CHANGES']),
+    reviewNotes: z.string().max(2000).optional(),
+    managerPriorityOverride: z.number().int().min(1).max(20).nullable().optional(),
+    overrideJustification: z.string().max(1000).optional(),
+    roadmapQuarter: z.string().max(40).optional(),
+    resourceAllocation: z.string().max(200).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if ((val.action === 'REJECT' || val.action === 'REQUEST_CHANGES') && (!val.reviewNotes || val.reviewNotes.trim().length < 5)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['reviewNotes'],
+        message: 'Review notes (min 5 characters) are required when rejecting or requesting changes.',
+      });
+    }
+    if (
+      val.managerPriorityOverride !== undefined &&
+      val.managerPriorityOverride !== null &&
+      (!val.overrideJustification || val.overrideJustification.trim().length < 5)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['overrideJustification'],
+        message: 'Mandatory justification (min 5 characters) is required when applying a manual priority override.',
+      });
+    }
+  });
+
+export const updateRoadmapAllocationSchema = z.object({
+  roadmapQuarter: z.string().min(2).max(40),
+  resourceAllocation: z.string().min(2).max(200),
+  outcomeStatus: z.enum(['PENDING', 'ON_TRACK', 'ACHIEVED', 'AT_RISK']),
+  status: z.enum(['APPROVED', 'IN_ROADMAP']).optional(),
+});

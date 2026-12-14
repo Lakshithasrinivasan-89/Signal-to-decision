@@ -133,6 +133,8 @@ export async function runSeed() {
   const rng = createRng(20261209);
 
   // Clean existing demo data if re-seeded idempotently
+  await prisma.notification.deleteMany({});
+  await prisma.analystRecommendation.deleteMany({});
   await prisma.auditLog.deleteMany({});
   await prisma.experimentResult.deleteMany({});
   await prisma.experiment.deleteMany({});
@@ -1260,6 +1262,178 @@ export async function runSeed() {
       ...baStats,
       evaluatedAt: daysAgo(6),
     },
+  });
+
+  // Seed AnalystRecommendations spanning full lifecycle (SUBMITTED, CHANGES_REQUESTED, IN_ROADMAP, REJECTED)
+  const navRec = await prisma.analystRecommendation.create({
+    data: {
+      productId: product.id,
+      problemId: createdProblems.get('navigation')!,
+      featureId: featNav.id,
+      submittedById: analystUser.id,
+      title: 'Introduce Command-K Switcher & URL-Persisted Board Filters',
+      summary:
+        '54 feedback reports and 49 affected users cite disorienting nested navigation and lost filter states across workspace switches.',
+      recommendedAction: 'Ship Command-K quick workspace switcher and preserve active board filters in URL query state.',
+      evidenceSummary: '54 quantitative feedback items (Navigation cluster), 12.1% funnel drop-off.',
+      frequencyScore: 86,
+      impactScore: 74,
+      effortScore: 36,
+      confidenceScore: 70,
+      aiPriorityScore: 75.8,
+      aiExplanation:
+        'AI score 75.8/100 weighted from Impact (74×40%=29.6), Frequency (86×30%=25.8), Confidence (70×20%=14.0), Effort (100-36×10%=6.4).',
+      businessImpact: 'HIGH',
+      urgency: 'IMMEDIATE',
+      status: 'SUBMITTED',
+      isSynthetic: true,
+      submittedAt: daysAgo(2),
+    },
+  });
+
+  const intRec = await prisma.analystRecommendation.create({
+    data: {
+      productId: product.id,
+      problemId: createdProblems.get('integrations')!,
+      featureId: createdFeatures[4].id,
+      submittedById: analystUser.id,
+      reviewedById: pmUser.id,
+      title: 'Add Two-Way Google Calendar & Slack Notification Sync',
+      summary: '46 integration requests from engineering and ops teams manually copying deadlines.',
+      recommendedAction: 'Build OAuth Slack status threads and bidirectional Google Calendar sync.',
+      evidenceSummary: '46 feature requests and interview observations; retention lift not yet instrumented.',
+      frequencyScore: 79,
+      impactScore: 82,
+      effortScore: 72,
+      confidenceScore: 68,
+      aiPriorityScore: 72.9,
+      aiExplanation:
+        'AI score 72.9/100; confidence moderated (68/100) pending retention telemetry breakdown by team size.',
+      businessImpact: 'HIGH',
+      urgency: 'THIS_QUARTER',
+      status: 'CHANGES_REQUESTED',
+      reviewNotes:
+        'Please separate Slack vs Google Calendar demand counts and estimate retention impact for >10-seat workspaces before roadmap approval.',
+      isSynthetic: true,
+      submittedAt: daysAgo(6),
+      reviewedAt: daysAgo(4),
+    },
+  });
+
+  await prisma.analystRecommendation.create({
+    data: {
+      productId: product.id,
+      problemId: createdProblems.get('onboarding')!,
+      featureId: featOnboarding.id,
+      submittedById: analystUser.id,
+      reviewedById: pmUser.id,
+      title: 'Guided 4-Step Onboarding Checklist & Starter Templates',
+      summary: '68 feedback items and 38.2% funnel drop-off between onboarding_started and activation_workspace_created.',
+      recommendedAction: 'Replace empty workspace state with guided setup checklist and role templates.',
+      evidenceSummary: '68 feedback records, 38.2% funnel step drop-off, 7/10 user interview failures.',
+      frequencyScore: 100,
+      impactScore: 90,
+      effortScore: 32,
+      confidenceScore: 88,
+      aiPriorityScore: 90.4,
+      aiExplanation: 'Highest evidence-backed opportunity across both quantitative telemetry and qualitative interviews.',
+      businessImpact: 'CRITICAL',
+      urgency: 'IMMEDIATE',
+      status: 'IN_ROADMAP',
+      reviewNotes: 'Approved for immediate rollout and A/B validation.',
+      roadmapQuarter: 'Q4 2026',
+      resourceAllocation: 'Activation Squad (2 FE, 1 BE, 1 Design)',
+      outcomeStatus: 'ACHIEVED',
+      isSynthetic: true,
+      submittedAt: daysAgo(30),
+      reviewedAt: daysAgo(28),
+    },
+  });
+
+  await prisma.analystRecommendation.create({
+    data: {
+      productId: product.id,
+      problemId: createdProblems.get('notifications')!,
+      featureId: featDigest.id,
+      submittedById: analystUser.id,
+      reviewedById: pmUser.id,
+      title: 'Smart Notification Digest & Quiet Hours',
+      summary: '46 alert fatigue reports and 65% of active users opening notification settings within 48h.',
+      recommendedAction: 'Introduce hourly/daily digest bundling and channel-level mute.',
+      evidenceSummary: '46 negative feedback items + 65% settings visit rate.',
+      frequencyScore: 81,
+      impactScore: 78,
+      effortScore: 28,
+      confidenceScore: 82,
+      aiPriorityScore: 79.1,
+      aiExplanation: 'Strong ROI due to low 28/100 engineering effort and rising negative alert trend.',
+      businessImpact: 'HIGH',
+      urgency: 'IMMEDIATE',
+      status: 'IN_ROADMAP',
+      managerPriorityOverride: 2,
+      overrideJustification: 'Fast-tracked to #2 ahead of integrations due to rising week-over-week alert fatigue.',
+      reviewNotes: 'Approved with priority override #2 for Core Experience squad.',
+      roadmapQuarter: 'Q1 2027',
+      resourceAllocation: 'Core Experience Squad (1 FE, 1 BE)',
+      outcomeStatus: 'ON_TRACK',
+      isSynthetic: true,
+      submittedAt: daysAgo(7),
+      reviewedAt: daysAgo(5),
+    },
+  });
+
+  await prisma.analystRecommendation.create({
+    data: {
+      productId: product.id,
+      problemId: createdProblems.get('organization')!,
+      featureId: createdFeatures[6].id,
+      submittedById: analystUser.id,
+      reviewedById: pmUser.id,
+      title: 'Deep Nested Subtasks with Parent Rollup',
+      summary: 'Requested in 42 task organization comments, though usage telemetry shows minimal epic hierarchy usage.',
+      recommendedAction: 'Add 2-level subtasks and completion progress rollup.',
+      evidenceSummary: '42 feedback items; problem remains UNVALIDATED in telemetry.',
+      frequencyScore: 68,
+      impactScore: 72,
+      effortScore: 68,
+      confidenceScore: 48,
+      aiPriorityScore: 62.0,
+      aiExplanation: 'Low confidence (48/100) and high schema complexity (68/100 effort).',
+      businessImpact: 'MEDIUM',
+      urgency: 'BACKLOG',
+      status: 'REJECTED',
+      reviewNotes: 'Rejected for current cycle: problem unvalidated and multi-select bulk triage delivers faster value.',
+      isSynthetic: true,
+      submittedAt: daysAgo(12),
+      reviewedAt: daysAgo(10),
+    },
+  });
+
+  // Seed shared notifications
+  await prisma.notification.createMany({
+    data: [
+      {
+        organizationId: org.id,
+        productId: product.id,
+        recipientRole: 'PRODUCT_MANAGER',
+        title: 'New Analyst Recommendation Submitted',
+        message: `Liam Patel submitted "${navRec.title}" (AI Score ${navRec.aiPriorityScore}/100) for your review.`,
+        entityType: 'AnalystRecommendation',
+        entityId: navRec.id,
+        isRead: false,
+      },
+      {
+        organizationId: org.id,
+        productId: product.id,
+        recipientUserId: analystUser.id,
+        recipientRole: 'ANALYST',
+        title: 'Manager Requested Changes on Recommendation',
+        message: `Maya Lin requested further breakdown on "${intRec.title}".`,
+        entityType: 'AnalystRecommendation',
+        entityId: intRec.id,
+        isRead: false,
+      },
+    ],
   });
 
   await prisma.auditLog.create({

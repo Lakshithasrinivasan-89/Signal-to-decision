@@ -59,6 +59,15 @@ Errors return appropriate 4xx/5xx HTTP status codes without leaking stack traces
 - `GET /api/decisions` / `GET /api/decisions/:id` / `POST /api/decisions` (PM) / `PATCH /api/decisions/:id` (PM)
 - `GET /api/experiments` / `POST /api/experiments` (PM) / `POST /api/experiments/:id/evaluate` (PM)
 
+## Recommendations & Shared Notifications (`/api/recommendations`, `/api/notifications`)
+- `GET /api/recommendations` — List recommendations with linked problem evidence, AI scores, review notes, roadmap allocation, and outcome status.
+- `POST /api/recommendations` — Create & AI-score a recommendation (`Frequency`, `Impact`, `Effort`, `Confidence`).
+- `PATCH /api/recommendations/:id` — Author updates a `DRAFT` or `CHANGES_REQUESTED` recommendation.
+- `POST /api/recommendations/:id/submit` — Submit recommendation for managerial review (notifies `PRODUCT_MANAGER`).
+- `POST /api/recommendations/:id/review` (`PRODUCT_MANAGER` only) — `APPROVE`, `REJECT`, or `REQUEST_CHANGES`; supports manual priority override with mandatory justification and creates linked `ProductDecision` + `FeatureOpportunity` on approval.
+- `PATCH /api/recommendations/:id/roadmap` (`PRODUCT_MANAGER` only) — Manage `roadmapQuarter`, `resourceAllocation`, and `outcomeStatus`.
+- `GET /api/notifications`, `PATCH /api/notifications/:id/read`, `POST /api/notifications/read-all` — Shared role/user notifications.
+
 ## Data Sources, Audit & Search (`/api/datasets`, `/api/analytics/report`, `/api/audit`, `/api/search`)
 - `GET /api/datasets` / `GET /api/datasets/:id` / `POST /api/datasets/import` / `POST /api/datasets/:id/clean` / `POST /api/datasets/:id/reprocess` / `DELETE /api/datasets/:id` (PM)
 - `GET /api/analytics/report` — Generate structured analytical summary report (JSON + Markdown).

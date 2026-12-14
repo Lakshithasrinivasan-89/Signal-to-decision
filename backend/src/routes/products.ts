@@ -143,6 +143,9 @@ router.get('/:id/dashboard', async (req, res, next) => {
       events,
       savedFunnel,
       datasets,
+      recommendations,
+      experiments,
+      recentAuditLogs,
     ] = await Promise.all([
       prisma.feedback.count({ where: feedbackWhere }),
       prisma.feedback.findMany({
@@ -210,6 +213,29 @@ router.get('/:id/dashboard', async (req, res, next) => {
           errorCount: true,
           isSynthetic: true,
         },
+      }),
+      prisma.analystRecommendation.findMany({
+        where: { productId },
+        orderBy: [{ aiPriorityScore: 'desc' }, { createdAt: 'desc' }],
+        include: {
+          problem: { select: { id: true, title: true, productArea: true, affectedUsersCount: true, feedbackFrequency: true } },
+          submittedBy: { select: { id: true, name: true, role: true } },
+          reviewedBy: { select: { id: true, name: true, role: true } },
+        },
+      }),
+      prisma.experiment.findMany({
+        where: { productId },
+        orderBy: { startDate: 'desc' },
+        include: {
+          decision: { select: { title: true } },
+          results: { take: 1, orderBy: { evaluatedAt: 'desc' } },
+        },
+      }),
+      prisma.auditLog.findMany({
+        where: { productId },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        include: { user: { select: { name: true, role: true } } },
       }),
     ]);
 
@@ -319,6 +345,16 @@ router.get('/:id/dashboard', async (req, res, next) => {
             feedbackFrequency: p.feedbackFrequency,
             confidenceLevel: p.confidenceLevel,
           })),
+        sentimentDistribution: feedbackRows.reduce(
+          (acc, r) => {
+            acc[r.sentimentLabel] = (acc[r.sentimentLabel] || 0) + 1;
+            return acc;
+          },
+          { POSITIVE: 0, NEUTRAL: 0, NEGATIVE: 0 } as Record<string, number>
+        ),
+        recommendations,
+        experimentsSummary: experiments,
+        recentAuditLogs,
       },
     });
   } catch (err) {

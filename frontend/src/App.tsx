@@ -4,7 +4,9 @@ import { AppProvider, useApp } from './hooks/useAppContext';
 import { AppShell } from './layouts/AppShell';
 import { LoadingState } from './components/ui';
 import { LoginPage } from './pages/LoginPage';
-import { OverviewPage } from './pages/OverviewPage';
+import { AnalystDashboardPage } from './pages/AnalystDashboardPage';
+import { ManagerDashboardPage } from './pages/ManagerDashboardPage';
+import { RecommendationsPage } from './pages/RecommendationsPage';
 import { FeedbackPage } from './pages/FeedbackPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { ProblemsPage } from './pages/ProblemsPage';
@@ -31,10 +33,21 @@ function AppRoutes() {
     return <LoginPage />;
   }
 
+  const roleHome = user.role === 'PRODUCT_MANAGER' ? '/manager' : '/analyst';
+
   return (
     <AppShell>
       <Routes>
-        <Route path="/" element={<OverviewPage />} />
+        <Route path="/" element={<Navigate to={roleHome} replace />} />
+        <Route
+          path="/analyst"
+          element={user.role === 'ANALYST' ? <AnalystDashboardPage /> : <Navigate to="/manager" replace />}
+        />
+        <Route
+          path="/manager"
+          element={user.role === 'PRODUCT_MANAGER' ? <ManagerDashboardPage /> : <Navigate to="/analyst" replace />}
+        />
+        <Route path="/recommendations" element={<RecommendationsPage />} />
         <Route path="/feedback" element={<FeedbackPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="/problems" element={<ProblemsPage />} />
@@ -44,7 +57,7 @@ function AppRoutes() {
         <Route path="/experiments" element={<ExperimentsPage />} />
         <Route path="/data-sources" element={<DataSourcesPage />} />
         <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to={roleHome} replace />} />
       </Routes>
     </AppShell>
   );

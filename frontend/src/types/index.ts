@@ -121,4 +121,12 @@ export interface DashboardData {
     feedbackFrequency: number;
     confidenceLevel: string;
   }>;
+  sentimentDistribution?: {
+    POSITIVE: number;
+    NEUTRAL: number;
+    NEGATIVE: number;
+  };
+  recommendations?: any[];
+  experimentsSummary?: any[];
+  recentAuditLogs?: any[];
 }
