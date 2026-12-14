@@ -1,0 +1,604 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PRODUCT_MANAGER
+  ANALYST
+}
+
+enum DatasetType {
+  FEEDBACK
+  EVENTS
+  INTERVIEWS
+  EXPERIMENTS
+}
+
+enum DatasetStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum FeedbackSource {
+  SURVEY
+  APP_REVIEW
+  SUPPORT_TICKET
+  USER_INTERVIEW
+  FEATURE_REQUEST
+}
+
+enum SentimentLabel {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+enum TrendDirection {
+  UP
+  STABLE
+  DOWN
+}
+
+enum ProblemStatus {
+  UNVALIDATED
+  UNDER_REVIEW
+  VALIDATED
+}
+
+enum ConfidenceLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum EvidenceType {
+  QUANTITATIVE_FEEDBACK
+  USAGE_BEHAVIOR
+  QUALITATIVE_INTERVIEW
+  EXPERIMENT_RESULT
+}
+
+enum EvidenceKind {
+  OBSERVED
+  INFERRED
+}
+
+enum FeatureStatus {
+  CANDIDATE
+  PRIORITIZED
+  IN_DECISION
+  SHIPPED
+  ARCHIVED
+}
+
+enum EstimateSource {
+  DATA_DERIVED
+  MANUAL_ESTIMATE
+}
+
+enum NormalizationMethod {
+  LOG_DISTINCT_USERS
+  LINEAR_MIN_MAX
+  PERCENTILE_RANK
+}
+
+enum DecisionStatus {
+  DRAFT
+  UNDER_REVIEW
+  APPROVED
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+}
+
+enum ExperimentType {
+  AB_TEST
+  BEFORE_AFTER
+  METRIC_TREND
+  QUALITATIVE_VALIDATION
+}
+
+enum ExperimentStatus {
+  PLANNED
+  RUNNING
+  EVALUATED
+  INCONCLUSIVE
+}
+
+model Organization {
+  id        String     @id @default(uuid())
+  name      String
+  slug      String     @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  users     User[]
+  products  Product[]
+  auditLogs AuditLog[]
+}
+
+model User {
+  id             String       @id @default(uuid())
+  organizationId String
+  email          String       @unique
+  passwordHash   String
+  name           String
+  role           UserRole     @default(ANALYST)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  memberships          ProductMembership[]
+  datasets             Dataset[]
+  funnels              FunnelDefinition[]
+  problems             ProductProblem[]
+  evidences            ProblemEvidence[]
+  features             FeatureOpportunity[]
+  prioritizationRuns   PrioritizationRun[]
+  overrides            PrioritizationOverride[]
+  decisions            ProductDecision[]
+  experiments          Experiment[]
+  auditLogs            AuditLog[]
+
+  @@index([organizationId])
+}
+
+model Product {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  slug           String
+  description    String?
+  isDemo         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  memberships        ProductMembership[]
+  datasets           Dataset[]
+  feedbacks          Feedback[]
+  feedbackClusters   FeedbackCluster[]
+  events             ProductEvent[]
+  funnels            FunnelDefinition[]
+  problems           ProductProblem[]
+  features           FeatureOpportunity[]
+  prioritizationRuns PrioritizationRun[]
+  decisions          ProductDecision[]
+  experiments        Experiment[]
+  auditLogs          AuditLog[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+}
+
+model ProductMembership {
+  id        String   @id @default(uuid())
+  userId    String
+  productId String
+  role      UserRole
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([productId])
+}
+
+model Dataset {
+  id               String        @id @default(uuid())
+  productId        String
+  uploadedById     String
+  name             String
+  type             DatasetType
+  status           DatasetStatus @default(PENDING)
+  fileName         String
+  rowCount         Int           @default(0)
+  validCount       Int           @default(0)
+  duplicateCount   Int           @default(0)
+  errorCount       Int           @default(0)
+  progress         Int           @default(0)
+  validationErrors Json?
+  columnMapping    Json?
+  isSynthetic      Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  product    Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  uploadedBy User              @relation(fields: [uploadedById], references: [id])
+  feedbacks  Feedback[]
+  events     ProductEvent[]
+  evidences  ProblemEvidence[]
+
+  @@index([productId, type])
+  @@index([uploadedById])
+}
+
+model Feedback {
+  id             String         @id @default(uuid())
+  productId      String
+  datasetId      String?
+  externalId     String?
+  userIdRef      String
+  text           String
+  cleanedText    String
+  date           DateTime
+  source         FeedbackSource
+  rating         Int?
+  productArea    String
+  sentimentLabel SentimentLabel @default(NEUTRAL)
+  sentimentScore Float          @default(0)
+  isDuplicate    Boolean        @default(false)
+  isSynthetic    Boolean        @default(false)
+  metadata       Json?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  product         Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  dataset         Dataset?          @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+  clusterMappings ClusterFeedback[]
+
+  @@index([productId, date])
+  @@index([productId, source])
+  @@index([productId, sentimentLabel])
+  @@index([productId, productArea])
+  @@index([datasetId])
+}
+
+model FeedbackCluster {
+  id             String         @id @default(uuid())
+  productId      String
+  title          String
+  description    String
+  keywords       String[]
+  size           Int            @default(0)
+  avgSentiment   Float          @default(0)
+  sentimentDist  Json
+  confidence     Float          @default(0)
+  trendDirection TrendDirection @default(STABLE)
+  isIrrelevant   Boolean        @default(false)
+  aiGenerated    Boolean        @default(true)
+  engineMetadata Json?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  product         Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  clusterFeedback ClusterFeedback[]
+  evidences       ProblemEvidence[]
+
+  @@index([productId, isIrrelevant])
+}
+
+model ClusterFeedback {
+  id               String   @id @default(uuid())
+  clusterId        String
+  feedbackId       String
+  similarityScore  Float    @default(0)
+  isRepresentative Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  cluster  FeedbackCluster @relation(fields: [clusterId], references: [id], onDelete: Cascade)
+  feedback Feedback        @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+
+  @@unique([clusterId, feedbackId])
+  @@index([feedbackId])
+}
+
+model ProductEvent {
+  id          String   @id @default(uuid())
+  productId   String
+  datasetId   String?
+  externalId  String?
+  userIdRef   String
+  eventName   String
+  timestamp   DateTime
+  sessionId   String
+  productArea String?
+  deviceType  String?
+  properties  Json?
+  isSynthetic Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  product Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  dataset Dataset? @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+
+  @@index([productId, eventName, timestamp])
+  @@index([productId, userIdRef, timestamp])
+  @@index([datasetId])
+}
+
+model FunnelDefinition {
+  id                    String   @id @default(uuid())
+  productId             String
+  createdById           String
+  name                  String
+  steps                 String[]
+  conversionWindowHours Int      @default(168)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@index([productId])
+}
+
+model ProductProblem {
+  id                 String          @id @default(uuid())
+  productId          String
+  createdById        String
+  title              String
+  description        String
+  productArea        String
+  status             ProblemStatus   @default(UNVALIDATED)
+  affectedUsersCount Int             @default(0)
+  feedbackFrequency  Int             @default(0)
+  funnelDropOffRate  Float?
+  confidenceLevel    ConfidenceLevel @default(MEDIUM)
+  isSynthetic        Boolean         @default(false)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  product   Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdBy User                 @relation(fields: [createdById], references: [id])
+  evidences ProblemEvidence[]
+  features  FeatureOpportunity[]
+  decisions ProductDecision[]
+
+  @@index([productId, status])
+  @@index([productId, productArea])
+}
+
+model ProblemEvidence {
+  id           String       @id @default(uuid())
+  problemId    String
+  clusterId    String?
+  datasetId    String?
+  createdById  String
+  type         EvidenceType
+  evidenceKind EvidenceKind @default(OBSERVED)
+  title        String
+  summary      String
+  sourceRef    String?
+  metricValue  Float?
+  metricUnit   String?
+  createdAt    DateTime     @default(now())
+
+  problem   ProductProblem   @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  cluster   FeedbackCluster? @relation(fields: [clusterId], references: [id], onDelete: SetNull)
+  dataset   Dataset?         @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+  createdBy User             @relation(fields: [createdById], references: [id])
+
+  @@index([problemId])
+  @@index([clusterId])
+}
+
+model FeatureOpportunity {
+  id               String         @id @default(uuid())
+  productId        String
+  problemId        String
+  createdById      String
+  title            String
+  description      String
+  targetUsers      String
+  status           FeatureStatus  @default(CANDIDATE)
+  impactScore      Float
+  impactSource     EstimateSource @default(DATA_DERIVED)
+  effortScore      Float
+  effortSource     EstimateSource @default(MANUAL_ESTIMATE)
+  confidenceScore  Float
+  confidenceSource EstimateSource @default(DATA_DERIVED)
+  frequencyRaw     Int            @default(0)
+  evidenceSummary  String
+  missingDataNotes String?
+  isSynthetic      Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  product   Product                  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  problem   ProductProblem           @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  createdBy User                     @relation(fields: [createdById], references: [id])
+  scores    PrioritizationScore[]
+  overrides PrioritizationOverride[]
+  decisions ProductDecision[]
+
+  @@index([productId, status])
+  @@index([problemId])
+}
+
+model PrioritizationRun {
+  id                  String              @id @default(uuid())
+  productId           String
+  createdById         String
+  name                String
+  impactWeight        Float
+  frequencyWeight     Float
+  confidenceWeight    Float
+  effortWeight        Float
+  normalizationMethod NormalizationMethod @default(LOG_DISTINCT_USERS)
+  formulaText         String
+  scenarioName        String?
+  createdAt           DateTime            @default(now())
+
+  product   Product                  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdBy User                     @relation(fields: [createdById], references: [id])
+  scores    PrioritizationScore[]
+  overrides PrioritizationOverride[]
+  decisions ProductDecision[]
+
+  @@index([productId, createdAt])
+}
+
+model PrioritizationScore {
+  id                   String   @id @default(uuid())
+  runId                String
+  featureId            String
+  rank                 Int
+  impactNormalized     Float
+  frequencyNormalized  Float
+  confidenceNormalized Float
+  effortNormalized     Float
+  priorityScore        Float
+  explanation          String
+  confidenceWarnings   String[]
+  missingDataFlags     String[]
+  scoreBreakdown       Json
+  createdAt            DateTime @default(now())
+
+  run     PrioritizationRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  feature FeatureOpportunity @relation(fields: [featureId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, featureId])
+  @@index([runId, rank])
+}
+
+model PrioritizationOverride {
+  id                 String   @id @default(uuid())
+  runId              String
+  featureId          String
+  userId             String
+  originalRank       Int
+  newRank            Int
+  originalScore      Float
+  newPriorityLabel   String
+  reason             String
+  supportingEvidence String?
+  createdAt          DateTime @default(now())
+
+  run     PrioritizationRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  feature FeatureOpportunity @relation(fields: [featureId], references: [id], onDelete: Cascade)
+  user    User               @relation(fields: [userId], references: [id])
+
+  @@index([runId])
+  @@index([featureId])
+}
+
+model ProductDecision {
+  id                  String         @id @default(uuid())
+  productId           String
+  problemId           String
+  featureId           String
+  prioritizationRunId String?
+  ownerId             String
+  title               String
+  problemStatement    String
+  rationale           String
+  expectedOutcome     String
+  supportingEvidence  Json
+  status              DecisionStatus @default(DRAFT)
+  decidedAt           DateTime       @default(now())
+  isSynthetic         Boolean        @default(false)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  product           Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  problem           ProductProblem        @relation(fields: [problemId], references: [id])
+  feature           FeatureOpportunity    @relation(fields: [featureId], references: [id])
+  prioritizationRun PrioritizationRun?    @relation(fields: [prioritizationRunId], references: [id], onDelete: SetNull)
+  owner             User                  @relation(fields: [ownerId], references: [id])
+  alternatives      DecisionAlternative[]
+  experiments       Experiment[]
+
+  @@index([productId, status])
+  @@index([problemId])
+  @@index([featureId])
+}
+
+model DecisionAlternative {
+  id             String   @id @default(uuid())
+  decisionId     String
+  title          String
+  reasonRejected String
+  estimatedScore Float?
+  createdAt      DateTime @default(now())
+
+  decision ProductDecision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+}
+
+model Experiment {
+  id                  String           @id @default(uuid())
+  productId           String
+  decisionId          String
+  createdById         String
+  name                String
+  hypothesis          String
+  targetMetric        String
+  baselineMetric      Float
+  expectedImprovement Float
+  experimentType      ExperimentType   @default(AB_TEST)
+  status              ExperimentStatus @default(PLANNED)
+  startDate           DateTime
+  endDate             DateTime?
+  sampleSize          Int?
+  outcomeAchieved     Boolean?
+  conclusion          String?
+  limitations         String?
+  isSynthetic         Boolean          @default(false)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  product   Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  decision  ProductDecision    @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  createdBy User               @relation(fields: [createdById], references: [id])
+  results   ExperimentResult[]
+
+  @@index([productId, status])
+  @@index([decisionId])
+}
+
+model ExperimentResult {
+  id                        String   @id @default(uuid())
+  experimentId              String
+  controlSize               Int?
+  controlConversions        Int?
+  treatmentSize             Int?
+  treatmentConversions      Int?
+  controlRate               Float?
+  treatmentRate             Float?
+  absoluteDiff              Float?
+  relativeLift              Float?
+  zStatistic                Float?
+  pValue                    Float?
+  confidenceIntervalLow     Float?
+  confidenceIntervalHigh    Float?
+  isStatisticallySignificant Boolean @default(false)
+  assumptionsMet            Boolean  @default(false)
+  assumptionsNotes          String?
+  beforeValue               Float?
+  afterValue                Float?
+  qualitativeNotes          String?
+  evaluatedAt               DateTime @default(now())
+  createdAt                 DateTime @default(now())
+
+  experiment Experiment @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+
+  @@index([experimentId])
+}
+
+model AuditLog {
+  id             String   @id @default(uuid())
+  organizationId String
+  productId      String?
+  userId         String
+  action         String
+  entityType     String
+  entityId       String
+  details        Json?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product      Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@index([organizationId, createdAt])
+  @@index([productId, createdAt])
+}

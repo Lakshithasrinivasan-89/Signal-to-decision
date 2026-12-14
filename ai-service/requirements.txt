@@ -1,0 +1,11 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.10.0
+numpy>=2.1.0
+scikit-learn>=1.6.0
+scipy>=1.14.0
+httpx>=0.28.0
+pytest>=8.3.0
+# Optional heavy NLP packages (install in Docker or Python <=3.12 if desired; deterministic LSA/KMeans fallback is built in):
+# sentence-transformers>=3.0.0
+# hdbscan>=0.8.38
